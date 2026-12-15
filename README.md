@@ -4,7 +4,7 @@ Dos generadores de imágenes vectoriales para serigrafía e impresión directa s
 
 **Versión en línea:** [CIMÁTICA](https://lessnullvoid.github.io/generadores_interspecifics/cimatica/) · [MEMBRANA](https://lessnullvoid.github.io/generadores_interspecifics/membrana/)
 
-![Mosaico de 36 figuras cimáticas](imagenes/cimatica-mosaico.jpg)
+![Mosaico de 24 figuras cimáticas](imagenes/cimatica-mosaico.jpg)
 
 ## CIMÁTICA
 
