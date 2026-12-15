@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIMÁTICA · generador vectorial</title>
+<meta name="description" content="Generador de imágenes vectoriales generativas basado en cimática: figuras de Chladni, modos de Bessel de una placa circular, superposición de modos y ondas de Faraday. Dibuja líneas de contorno y puntos de arena dispersos aptos para serigrafía, con la ecuación de cada forma en el pie. Exporta SVG por tinta y PNG para impresión textil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0a;--panel:#151513;--line:#2a2925;--ink:#ece5d3;--mute:#9c968a;--acc:#c8ae74}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:20px clamp(16px,3vw,32px) 12px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between;max-width:1400px;margin:auto}
+header h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.01em}
+header p{margin:0;color:var(--mute);max-width:60ch}
+.app{display:grid;gap:20px;padding:0 clamp(16px,3vw,32px) 32px;max-width:1400px;margin:auto}
+@media(min-width:920px){.app{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr)}.view{position:sticky;top:12px;align-self:start}}
+.stage{background:#000;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;padding:10px;min-height:240px}
+.stage canvas{display:block;border-radius:4px}
+.cap{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--mute)}
+.cap b{color:var(--ink);font-weight:500}
+.phrase{margin-top:8px;font-size:14px;color:var(--acc);font-style:italic}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.btn.pri{background:var(--ink);color:#111;border-color:var(--ink);font-weight:600}
+.btn:hover{border-color:var(--acc)}
+.btn:disabled{opacity:.5;cursor:wait}
+</style>
+<header>
+  <h1>CIMÁTICA</h1>
+</header>
+<main class="app">
+<section class="view">
+  <div class="stage" id="stage"><canvas id="cv" aria-label="Vista previa del diseño"></canvas></div>
+  <div class="phrase" id="phrase"></div>
+  <div class="cap" id="stats"></div>
+  <div class="btns">
+    <button class="btn pri" id="bSvg">SVG compuesto</button>
+    <button class="btn" id="bSep">Separaciones por tinta</button>
+    <button class="btn" id="bPng">PNG 300 ppp</button>
+  </div>
+</section>
+
+<style>
+.ctl{display:grid;gap:12px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 14px 10px}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-family:Sora,sans-serif;font-weight:500;font-size:16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;border-top:1px solid var(--line)}
+.row[hidden]{display:none}
+.row label{font-size:14px}
+.row output{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--ink);height:28px}
+.row select,.row input[type=number],.row input[type=text]{grid-column:1/-1;min-height:44px;font-size:16px;background:#0e0e0d;border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.row input[type=color]{width:56px;height:36px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px}
+.row.chk{grid-template-columns:auto 1fr;align-items:center}
+.row.chk input{width:22px;height:22px;accent-color:var(--ink)}
+.seed{display:flex;gap:6px;grid-column:1/-1}
+.seed input{flex:1}
+.seed .btn{padding:0 12px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<section class="ctl" id="ctl"></section>
+</main>
+
+<style>
+.series{padding:8px clamp(16px,3vw,32px) 40px;max-width:1400px;margin:auto}
+.series h2{font-size:clamp(24px,3vw,34px)}
+.shead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.shead p{margin:6px 0 0;color:var(--mute);max-width:62ch}
+.sopts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sopts select,.sopts input{min-height:44px;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.sopts input{width:80px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cell{background:#000;border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;text-align:left}
+.cell.on{border-color:var(--acc)}
+.cell canvas{width:100%;display:block;border-radius:3px}
+.cell span{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.prod{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:28px}
+.prod div{border-top:2px solid var(--acc);padding-top:10px}
+.prod h3{font-family:Sora,sans-serif;font-weight:500;font-size:16px;margin:0 0 4px}
+.prod p{margin:0;color:var(--mute);font-size:14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#111;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+<section class="series">
+  <div class="shead">
+    <div>
+      <h2>Serie: una sola regla cambia</h2>
+      <p>Misma semilla, misma placa. Solo varía el parámetro elegido. Toca una variante para llevarla al editor.</p>
+    </div>
+    <div class="sopts">
+      <select id="sk" aria-label="Parámetro que varía"></select>
+      <button class="btn" id="bZipS">ZIP de la serie</button>
+      <input id="nEd" type="number" min="2" max="60" value="12" aria-label="Número de diseños únicos">
+      <button class="btn" id="bZipE">ZIP de diseños únicos</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="prod">
+    <div><h3>Línea y malla</h3><p>Como referencia habitual en textil, líneas de 0,2–0,3 mm piden mallas finas (unos 120–160 hilos/cm). El hueco mínimo evita que líneas y puntos se cierren cuando la tinta se expande. Los puntos nunca quedan más cerca que su diámetro más el hueco. Confirma ambos valores con tu taller.</p></div>
+    <div><h3>Prenda oscura</h3><p>Marfil y oro sobre negro necesitan tinta de alta opacidad o descarga. Una base blanca bajo líneas tan finas complica el registro, así que conviene probarlo antes de producir.</p></div>
+    <div><h3>Archivos</h3><p>Cada separación sale en negro con marcas de registro y en milímetros reales. Si tu RIP pide contornos en vez de trazos, en Illustrator usa Objeto › Trazado › Contornear trazo.</p></div>
+    <div><h3>Pie y ecuación</h3><p>El texto se convierte en contornos vectoriales al exportar. En serigrafía textil conviene no bajar de unos 2,5 mm de cuerpo con tipografías de trazo fino; pruébalo antes en tu malla.</p></div>
+    <div><h3>Impresión directa</h3><p>Para DTG o DTF usa el PNG a 300 ppp con fondo transparente, que reproduce los colores de tinta tal como se ven en la vista previa.</p></div>
+  </div>
+</section>
+<div id="toast" role="status"></div>
+
+<script src="opentype.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const TAU=Math.PI*2;
+const RULES={chladni:'Chladni',bessel:'Placa circular',mix:'Superposición',faraday:'Ondas de Faraday'};
+const PHRASE={chladni:'sand gathering along the silent lines of a vibrating square plate',bessel:'sand settling on the nodal circles and diameters of a vibrating disc',mix:'two vibration modes interfering on the same membrane',faraday:'standing waves crossing from several directions at once'};
+const DEF={rule:'bessel',seed:432,n:5,m:4,sym:-1,n2:3,m2:6,mix:.5,waves:7,wave:18,shape:'circle',edge:.25,noise:.3,levels:10,eps:.1,dots:.85,dust:.03,dot:.45,stroke:.25,gap:.35,minseg:1.5,w:300,h:400,fill:.82,inks:2,inkN:1,inkD:0,c1:'#ece5d3',c2:'#c8ae74',bg:'#0b0b0b',bgsvg:false,head:true,h1:'INTERSPECIFICS',h2:'Cymatic Series',hsize:9,hink:0,cap:true,font:'jbm',tsize:3.4,talign:'left',tink:1};
+let P={...DEF};
+try{Object.assign(P,JSON.parse(localStorage.getItem('cimatica-v1')||'{}'))}catch(e){}
+
+const CTL=[
+ {g:'Modo de vibración',k:'rule',t:'sel',o:RULES,l:'Ley de la placa'},
+ {k:'seed',t:'seed',l:'Semilla'},
+ {k:'n',l:'Modo n',min:0,max:14,s:1},
+ {k:'m',l:'Modo m',min:1,max:12,s:1,r:'chladni bessel mix'},
+ {k:'sym',t:'sel',o:{'-1':'Antisimétrico (−)','1':'Simétrico (+)'},l:'Combinación',r:'chladni'},
+ {k:'n2',l:'Segundo modo n₂',min:0,max:14,s:1,r:'mix'},
+ {k:'m2',l:'Segundo modo m₂',min:1,max:12,s:1,r:'mix'},
+ {k:'mix',l:'Mezcla entre modos (a)',min:0,max:1,s:.01,r:'mix'},
+ {k:'waves',l:'Direcciones de onda (k)',min:3,max:13,s:1,r:'faraday'},
+ {k:'wave',l:'Número de onda (q)',min:6,max:40,s:.1,r:'faraday'},
+ {g:'Placa',k:'shape',t:'sel',o:{circle:'Disco',square:'Cuadrada'},l:'Forma de la placa'},
+ {k:'edge',l:'Borde orgánico (β)',min:0,max:.6,s:.01},
+ {k:'noise',l:'Deformación del campo (σ)',min:0,max:1,s:.01},
+ {g:'Líneas y arena',k:'levels',l:'Contornos por signo (K)',min:0,max:28,s:1},
+ {k:'eps',l:'Anchura de la franja de arena (ε)',min:.01,max:.35,s:.005},
+ {k:'dots',l:'Densidad de arena',min:0,max:1,s:.01},
+ {k:'dust',l:'Polvo disperso',min:0,max:.3,s:.005},
+ {k:'dot',l:'Diámetro de punto',min:.25,max:1.5,s:.01,u:' mm'},
+ {k:'stroke',l:'Grosor de línea',min:.1,max:1,s:.01,u:' mm'},
+ {k:'gap',l:'Hueco mínimo',min:.1,max:1.5,s:.01,u:' mm'},
+ {k:'minseg',l:'Tramo mínimo',min:0,max:6,s:.1,u:' mm'},
+ {g:'Textos',k:'head',t:'chk',l:'Mostrar la cabecera'},
+ {k:'h1',t:'txt',l:'Cabecera, línea 1',h:1},
+ {k:'h2',t:'txt',l:'Cabecera, línea 2',h:1},
+ {k:'hsize',l:'Cuerpo de la cabecera',min:4,max:20,s:.1,u:' mm',h:1},
+ {k:'hink',t:'sel',o:{0:'Tinta 1',1:'Tinta 2'},l:'Tinta de la cabecera',h:1,i2:1},
+ {k:'cap',t:'chk',l:'Mostrar el pie con la ecuación'},
+ {k:'font',t:'sel',o:{jbm:'JetBrains Mono',roboto:'Roboto Mono'},l:'Tipografía',c:1},
+ {k:'tsize',l:'Cuerpo del texto',min:2,max:7,s:.1,u:' mm',c:1},
+ {k:'talign',t:'sel',o:{left:'Abajo a la izquierda',center:'Abajo, centrado'},l:'Posición',c:1},
+ {k:'tink',t:'sel',o:{0:'Tinta 1',1:'Tinta 2'},l:'Tinta del texto',c:1,i2:1},
+ {g:'Impresión',k:'w',l:'Ancho del área',min:50,max:500,s:1,u:' mm'},
+ {k:'h',l:'Alto del área',min:50,max:600,s:1,u:' mm'},
+ {k:'fill',l:'Ocupación del área',min:.4,max:.98,s:.01,f:v=>Math.round(v*100)+' %'},
+ {g:'Tintas',k:'inks',t:'sel',o:{1:'1 tinta',2:'2 tintas'},l:'Número de tintas'},
+ {k:'inkN',t:'sel',o:{0:'Tinta 1',1:'Tinta 2'},l:'Líneas nodales (f = 0)',i2:1},
+ {k:'inkD',t:'sel',o:{0:'Tinta 1',1:'Tinta 2'},l:'Arena',i2:1},
+ {k:'c1',t:'col',l:'Tinta 1 · marfil'},
+ {k:'c2',t:'col',l:'Tinta 2 · oro pálido',i2:1},
+ {k:'bg',t:'col',l:'Color de la prenda'},
+ {k:'bgsvg',t:'chk',l:'Incluir la prenda en el SVG compuesto'}
+];
+const NUMS=new Set(CTL.filter(c=>!c.t||c.k==='seed'||['sym','inks','inkN','inkD','tink'].includes(c.k)).map(c=>c.k));
+
+/* ---------- math ---------- */
+function rng(seed){let a=(seed>>>0)||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function noise3(seed){
+ const R=rng(seed),q=[...Array(256).keys()],p=new Uint8Array(512);
+ for(let i=255;i>0;i--){const j=Math.floor(R()*(i+1));const t=q[i];q[i]=q[j];q[j]=t}
+ for(let i=0;i<512;i++)p[i]=q[i&255];
+ const fd=t=>t*t*t*(t*(t*6-15)+10),lp=(a,b,t)=>a+t*(b-a);
+ const gr=(h,x,y,z)=>{h&=15;const u=h<8?x:y,v=h<4?y:(h===12||h===14)?x:z;return((h&1)?-u:u)+((h&2)?-v:v)};
+ const n=(x,y,z)=>{const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z);x-=X;y-=Y;z-=Z;const xi=X&255,yi=Y&255,zi=Z&255,u=fd(x),v=fd(y),w=fd(z);
+  const A=p[xi]+yi,AA=p[A]+zi,AB=p[A+1]+zi,B=p[xi+1]+yi,BA=p[B]+zi,BB=p[B+1]+zi;
+  return lp(lp(lp(gr(p[AA],x,y,z),gr(p[BA],x-1,y,z),u),lp(gr(p[AB],x,y-1,z),gr(p[BB],x-1,y-1,z),u),v),lp(lp(gr(p[AA+1],x,y,z-1),gr(p[BA+1],x-1,y,z-1),u),lp(gr(p[AB+1],x,y-1,z-1),gr(p[BB+1],x-1,y-1,z-1),u),v),w)};
+ return(x,y,z)=>n(x,y,z)+.35*n(2.03*x+5.1,2.03*y,2.03*z);
+}
+/* Bessel J_n by Bessel's integral, tabulated; zeros j_{n,m} by bracketing */
+const BT={},XM=80,DX=.01;
+function bessel(n){
+ if(BT[n])return BT[n];
+ const L=Math.round(XM/DX)+2,t=new Float64Array(L),S=96;
+ for(let i=0;i<L;i++){const x=i*DX;let s=0;for(let k=0;k<S;k++){const tau=(k+.5)*Math.PI/S;s+=Math.cos(n*tau-x*Math.sin(tau))}t[i]=s/S}
+ const zeros=[];for(let i=1;i<L-1&&zeros.length<14;i++)if(i*DX>.5&&t[i-1]*t[i]<0){const fr=t[i-1]/(t[i-1]-t[i]);zeros.push((i-1+fr)*DX)}
+ const J=x=>{const u=x/DX,i=Math.floor(u);if(i>=L-1)return 0;const f=u-i;return t[i]*(1-f)+t[i+1]*f};
+ return BT[n]={J,zeros};
+}
+
+/* ---------- the field f(x,y) on the plate ---------- */
+function field(P){
+ const R=rng(P.seed*17+3),NZ=noise3(P.seed*5+1),ph=R()*TAU,sg=P.noise*.16;
+ let f;
+ const mode=(n,m,p)=>{const B=bessel(n),k=B.zeros[Math.min(m,B.zeros.length)-1]||10;return(x,y)=>B.J(k*Math.hypot(x,y))*Math.cos(n*Math.atan2(y,x)+p)};
+ if(P.rule==='chladni'){const n=P.n||1,m=P.m,s=+P.sym,a=Math.PI/2;f=(x,y)=>{const X=(x+1)*a,Y=(y+1)*a;return Math.cos(n*X)*Math.cos(m*Y)+s*Math.cos(m*X)*Math.cos(n*Y)}}
+ else if(P.rule==='bessel')f=mode(P.n,P.m,ph);
+ else if(P.rule==='mix'){const A=mode(P.n,P.m,ph),B=mode(P.n2,P.m2,ph+R()*TAU),a=P.mix;f=(x,y)=>a*A(x,y)+(1-a)*B(x,y)}
+ else{const k=P.waves,q=P.wave,d=[];for(let j=0;j<k;j++){const t=TAU*j/k+ph;d.push([Math.cos(t),Math.sin(t),R()*.0])}f=(x,y)=>{let s=0;for(const v of d)s+=Math.cos(q*(x*v[0]+y*v[1]));return s/k}}
+ const g=sg>0?(x,y)=>{const X=x*1.2,Y=y*1.2;return f(x+sg*NZ(X,Y,.5),y+sg*NZ(X+9.1,Y,.5))}:f;
+ const sq=P.shape==='square',be=P.edge;
+ const inside=(x,y)=>{
+  const t=Math.atan2(y,x),bd=1-be*(.5+.5*NZ(Math.cos(t)*1.4+20,Math.sin(t)*1.4,3.3));
+  return(sq?Math.max(Math.abs(x),Math.abs(y)):Math.hypot(x,y))<=bd;
+ };
+ let amp=0;for(let i=0;i<=60;i++)for(let j=0;j<=60;j++){const x=-1+i/30,y=-1+j/30;if(inside(x,y))amp=Math.max(amp,Math.abs(g(x,y)))}
+ amp=amp||1;
+ return{f:(x,y)=>g(x,y)/amp,inside};
+}
+
+/* ---------- marching squares ---------- */
+const CASES=[[],[[0,3]],[[0,1]],[[1,3]],[[1,2]],null,[[0,2]],[[2,3]],[[2,3]],[[0,2]],null,[[1,2]],[[1,3]],[[0,1]],[[0,3]],[]];
+function contour(V,G,L){
+ const W=G+1,pts=new Map(),adj=new Map();
+ const ekey=(i,j,e)=>e===0?2*(j*W+i):e===1?2*(j*W+i+1)+1:e===2?2*((j+1)*W+i):2*(j*W+i)+1;
+ const ept=(i,j,e,a,b,c,d)=>{let x0,y0,x1,y1,v0,v1;
+  if(e===0){x0=i;y0=j;x1=i+1;y1=j;v0=a;v1=b}else if(e===1){x0=i+1;y0=j;x1=i+1;y1=j+1;v0=b;v1=c}else if(e===2){x0=i;y0=j+1;x1=i+1;y1=j+1;v0=d;v1=c}else{x0=i;y0=j;x1=i;y1=j+1;v0=a;v1=d}
+  const t=(L-v0)/(v1-v0);return[x0+(x1-x0)*t,y0+(y1-y0)*t]};
+ const link=(p,q)=>{(adj.get(p)||adj.set(p,[]).get(p)).push(q);(adj.get(q)||adj.set(q,[]).get(q)).push(p)};
+ for(let j=0;j<G;j++)for(let i=0;i<G;i++){
+  const a=V[j*W+i],b=V[j*W+i+1],c=V[(j+1)*W+i+1],d=V[(j+1)*W+i];
+  if(a!==a||b!==b||c!==c||d!==d)continue;
+  const cs=(a>L?1:0)|(b>L?2:0)|(c>L?4:0)|(d>L?8:0);if(cs===0||cs===15)continue;
+  let segs=CASES[cs];
+  if(!segs){const ce=(a+b+c+d)/4>L;segs=cs===5?(ce?[[0,1],[2,3]]:[[0,3],[1,2]]):(ce?[[0,3],[1,2]]:[[0,1],[2,3]])}
+  for(const[e0,e1]of segs){const k0=ekey(i,j,e0),k1=ekey(i,j,e1);if(!pts.has(k0))pts.set(k0,ept(i,j,e0,a,b,c,d));if(!pts.has(k1))pts.set(k1,ept(i,j,e1,a,b,c,d));link(k0,k1)}
+ }
+ const seen=new Set(),lines=[];
+ const walk=s=>{const out=[];let cur=s,prev=-1,last=s;while(cur!==undefined&&!seen.has(cur)){seen.add(cur);out.push(pts.get(cur));last=cur;const nx=adj.get(cur).find(k=>k!==prev&&!seen.has(k));prev=cur;cur=nx}
+  if(last!==s&&adj.get(last).includes(s)&&out.length>2)out.push(out[0]);return out};
+ for(const[k,nb]of adj)if(nb.length===1&&!seen.has(k))lines.push(walk(k));
+ for(const k of adj.keys())if(!seen.has(k))lines.push(walk(k));
+ return lines;
+}
+
+/* ---------- typography (text becomes vector outlines, with glyph fallback) ---------- */
+const FONTFILES={jbm:'JBM-Regular.ttf',roboto:'RobotoMono-Regular.ttf'},FONTS={};
+const fontsReady=Promise.all(Object.entries(FONTFILES).map(async([k,f])=>{try{const r=await fetch(f);FONTS[k]=opentype.parse(await r.arrayBuffer())}catch(e){}}));
+function rich(s){const out=[];let i=0,b='';const push=(t,m)=>{if(t)out.push({t,m})};
+ while(i<s.length){const c=s[i];
+  if((c==='_'||c==='^')&&i+1<s.length){push(b,0);b='';let t;if(s[i+1]==='{'){let j=s.indexOf('}',i+2);if(j<0)j=s.length;t=s.slice(i+2,j);i=j+1}else{t=s[i+1];i+=2}push(t,c==='_'?-1:1)}
+  else{b+=c;i++}}
+ push(b,0);return out}
+function textD(font,s,x,y,size,align,ls=0){
+ const fb=FONTS.jbm||font,pieces=[];let w=0;
+ for(const r of rich(s)){const fs=r.m?size*.64:size,dy=r.m===-1?size*.2:r.m===1?-size*.4:0;
+  for(const ch of r.t){const f=font.charToGlyphIndex(ch)?font:fb,aw=f.getAdvanceWidth(ch,fs);pieces.push({ch,f,fs,dy,aw:aw+ls*size});w+=aw+ls*size}}
+ if(ls)w-=ls*size;let cx=align==='center'?x-w/2:x,d='';
+ for(const p of pieces){if(p.ch!==' ')d+=p.f.getPath(p.ch,cx,y+p.dy,p.fs).toPathData(3);cx+=p.aw}
+ return d;
+}
+const n2=v=>(+v).toFixed(2);
+function capLines(P){
+ const E={
+  chladni:['f(x,y) = cos(nπx)·cos(mπy) '+(+P.sym<0?'−':'+')+' cos(mπx)·cos(nπy)','n = '+P.n+'    m = '+P.m+'    placa '+(P.shape==='square'?'cuadrada':'circular')],
+  bessel:['f(r,θ) = J_n(j_{n,m}·r) · cos(nθ)','n = '+P.n+'    m = '+P.m+'    j_{n,m} = '+(bessel(P.n).zeros[P.m-1]||0).toFixed(3)],
+  mix:['f = a·J_{n₁}(j_{n₁,m₁} r) cos(n₁θ) + (1−a)·J_{n₂}(j_{n₂,m₂} r) cos(n₂θ)','(n₁,m₁) = ('+P.n+','+P.m+')    (n₂,m₂) = ('+P.n2+','+P.m2+')    a = '+n2(P.mix)],
+  faraday:['f(x,y) = (1/k) Σ_{j=1}^{k} cos(q·(x cos 2πj/k + y sin 2πj/k))','k = '+P.waves+'    q = '+(+P.wave).toFixed(1)]
+ }[P.rule];
+ return[
+  {t:'INTERSPECIFICS — CYMATIC SERIES · '+RULES[P.rule].toUpperCase()+' · N.º '+P.seed,k:1.22},
+  {t:E[0],k:1},{t:E[1],k:1},
+  {t:'(x,y) ↦ (x,y) + σ·η(x,y)    r ≤ 1 − β·η(θ)',k:1},
+  {t:'contornos f = ℓ/K    arena p = e^{−(f/ε)^2}',k:1},
+  {t:'K='+P.levels+'  ε='+(+P.eps).toFixed(3)+'  σ='+n2(P.noise)+'  β='+n2(P.edge),k:.86}
+ ];
+}
+const headH=P=>P.head?P.hsize*(1+.62*1.45):0;
+function header(P,margin){const font=FONTS[P.font]||FONTS.jbm;if(!P.head||!font)return null;const x=P.talign==='center'?P.w/2:margin,y=margin+P.hsize*.74;
+ return textD(font,String(P.h1||'').toUpperCase(),x,y,P.hsize,P.talign,.06)+textD(font,String(P.h2||''),x,y+P.hsize*.62*1.45+P.hsize*.08,P.hsize*.62,P.talign)}
+const capH=P=>{if(!P.cap)return 0;const L=capLines(P);let h=0;L.forEach((l,i)=>h+=P.tsize*l.k*(i?1.5:1));return h};
+function caption(P,margin){
+ const font=FONTS[P.font]||FONTS.jbm;if(!P.cap||!font)return null;
+ const L=capLines(P),x=P.talign==='center'?P.w/2:margin;let y=P.h-margin-capH(P)+P.tsize*L[0].k;let d='';
+ L.forEach((l,i)=>{if(i)y+=P.tsize*l.k*1.5+(i===1?P.tsize*.35:0);d+=textD(font,l.t,x,y,P.tsize*l.k,P.talign)});
+ return d;
+}
+
+/* ---------- generator ---------- */
+function build(P,q){
+ const {f,inside}=field(P),G=q?150:440,W=G+1,V=new Float32Array(W*W);
+ const mg=(1-P.fill)/2*Math.min(P.w,P.h),ch=q?0:capH(P),ah=P.h-(ch?ch+P.tsize*2:0);
+ const top0=mg+(q?0:headH(P)?headH(P)+P.hsize*1.3:0),S=Math.min(P.w-2*mg,ah-mg-top0)/2,cxm=P.w/2,cym=(top0+ah-mg)/2;   // mm per plate unit, centre
+ for(let j=0;j<W;j++)for(let i=0;i<W;i++){const x=-1+2*i/G,y=-1+2*j/G;V[j*W+i]=inside(x,y)?f(x,y):NaN}
+ const toMM=(gx,gy)=>[cxm+(-1+2*gx/G)*S,cym+(-1+2*gy/G)*S];
+ const gm=(gx,gy)=>{const i=Math.min(G-1,Math.max(1,Math.round(gx))),j=Math.min(G-1,Math.max(1,Math.round(gy)));
+  const dx=(V[j*W+i+1]-V[j*W+i-1]),dy=(V[(j+1)*W+i]-V[(j-1)*W+i]);const g=Math.hypot(dx,dy)/(2*(2/G)*S);return g===g?g:0};
+ const pitch=P.stroke+P.gap,K=P.levels,paths=[],len=[0,0],dots=[];
+ const two=+P.inks>1,inkN=two?+P.inkN:0,inkD=two?+P.inkD:0;
+ const emit=(pl,ink,step)=>{
+  let run=[];
+  const flush=()=>{if(run.length>=4){let d=0;for(let t=2;t<run.length;t+=2)d+=Math.hypot(run[t]-run[t-2],run[t+1]-run[t-1]);if(d>=P.minseg){paths.push({p:run,ink});len[ink]+=d}}run=[]};
+  for(const[gx,gy]of pl){const ok=step===0||step/(gm(gx,gy)||1e-9)>=pitch;if(!ok){flush();continue}const[x,y]=toMM(gx,gy);run.push(x,y)}
+  flush();
+ };
+ /* nodal lines f = 0: where the sand lives */
+ for(const pl of contour(V,G,0))emit(pl,inkN,0);
+ /* contour family: thinned hierarchically so neighbouring lines never close up */
+ if(K>0)for(let l=-K;l<=K;l++){if(!l)continue;const a=Math.abs(l);let z=0;while(((a>>z)&1)===0)z++;const step=(1<<z)/K*.96;
+  for(const pl of contour(V,G,l/K*.96))emit(pl,0,step)}
+ /* sand: jittered grid, min centre distance = dot + gap, probability peaks on nodal lines */
+ if(P.dots>0||P.dust>0){
+  const c=(P.dot+P.gap)/.7,R=rng(P.seed*29+5),nx=Math.ceil(P.w/c),ny=Math.ceil(ah/c),eps=P.eps;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+   const X=(i+.5+(R()-.5)*.3)*c,Y=(j+.5+(R()-.5)*.3)*c,x=(X-cxm)/S,y=(Y-cym)/S,u=R();
+   if(Math.abs(x)>1.02||Math.abs(y)>1.02||!inside(x,y))continue;
+   const v=f(x,y)/eps,p=P.dots*Math.exp(-v*v)+P.dust;
+   if(u<p)dots.push(X,Y);
+  }
+ }
+ return{paths,len,dots,inkD,cap:q?null:caption(P,mg),head:q?null:header(P,mg)};
+}
+
+/* ---------- drawing ---------- */
+function draw(cv,res,P,cssW,minPx){
+ const dpr=Math.min(2,window.devicePixelRatio||1),cssH=cssW*P.h/P.w;
+ cv.style.width=cssW+'px';cv.style.height=cssH+'px';cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);
+ const g=cv.getContext('2d'),k=cv.width/P.w;
+ g.setTransform(1,0,0,1,0,0);g.fillStyle=P.bg;g.fillRect(0,0,cv.width,cv.height);
+ paint(g,res,P,k,Math.max(minPx*dpr/k,P.stroke),Math.max(minPx*dpr/k,P.dot));
+}
+function paint(g,res,P,k,lw,dd){
+ g.setTransform(k,0,0,k,0,0);g.lineCap=g.lineJoin='round';g.lineWidth=lw;
+ for(const ink of[0,1]){g.strokeStyle=ink?P.c2:P.c1;g.beginPath();
+  for(const r of res.paths)if(r.ink===ink){const p=r.p;g.moveTo(p[0],p[1]);for(let j=2;j<p.length;j+=2)g.lineTo(p[j],p[j+1])}
+  g.stroke()}
+ g.fillStyle=res.inkD?P.c2:P.c1;g.beginPath();const r=dd/2;
+ for(let i=0;i<res.dots.length;i+=2){g.moveTo(res.dots[i]+r,res.dots[i+1]);g.arc(res.dots[i],res.dots[i+1],r,0,TAU)}
+ g.fill();
+ if(res.cap){g.fillStyle=+P.inks>1&&+P.tink?P.c2:P.c1;g.fill(new Path2D(res.cap))}
+ if(res.head){g.fillStyle=+P.inks>1&&+P.hink?P.c2:P.c1;g.fill(new Path2D(res.head))}
+}
+
+/* ---------- export ---------- */
+const f2=v=>(Math.round(v*100)/100).toString();
+function pathD(p){
+ const n=p.length/2;let d='M'+f2(p[0])+' '+f2(p[1]);
+ if(n<3)return d+'L'+f2(p[2])+' '+f2(p[3]);
+ for(let i=0;i<n-1;i++){
+  const a=Math.max(0,i-1),c=i+1,e=Math.min(n-1,i+2);
+  d+='C'+f2(p[2*i]+(p[2*c]-p[2*a])/6)+' '+f2(p[2*i+1]+(p[2*c+1]-p[2*a+1])/6)+' '+f2(p[2*c]-(p[2*e]-p[2*i])/6)+' '+f2(p[2*c+1]-(p[2*e+1]-p[2*i+1])/6)+' '+f2(p[2*c])+' '+f2(p[2*c+1]);
+ }
+ return d;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inkName=i=>i?'Tinta 2 oro':'Tinta 1 marfil';
+function fname(Q){return 'INTERSPECIFICS-CIMATICA_'+RULES[Q.rule].replace(/ /g,'-')+'_s'+Q.seed+(Q._tag?'_'+Q._tag:'')}
+function svgDoc(res,Q,mode){
+ const sep=mode!=='comp',mg=sep?20:0,W=Q.w,H=Q.h,PW=W+2*mg,PH=H+2*mg,tink=Q.inks>1?+Q.tink:0;
+ const meta={proyecto:'INTERSPECIFICS · CIMÁTICA',ley:RULES[Q.rule],...Q};delete meta._tag;
+ let s='<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+PW+'mm" height="'+PH+'mm" viewBox="0 0 '+PW+' '+PH+'">\n<metadata>'+esc(JSON.stringify(meta))+'</metadata>\n';
+ if(!sep&&Q.bgsvg)s+='<rect id="prenda" width="'+W+'" height="'+H+'" fill="'+esc(Q.bg)+'"/>\n';
+ const list=sep?[mode]:(Q.inks>1?[0,1]:[0]);
+ for(const ink of list){
+  const col=sep?'#000000':(ink?Q.c2:Q.c1);
+  s+='<g id="tinta-'+(ink+1)+'" inkscape:groupmode="layer" inkscape:label="'+inkName(ink)+'" transform="translate('+mg+' '+mg+')">\n<g id="lineas-'+(ink+1)+'" fill="none" stroke="'+esc(col)+'" stroke-width="'+Q.stroke+'" stroke-linecap="round" stroke-linejoin="round">\n';
+  let chunk=[];const out=()=>{if(chunk.length){s+='<path d="'+chunk.join('')+'"/>\n';chunk=[]}};
+  for(const r of res.paths)if(r.ink===ink){chunk.push(pathD(r.p));if(chunk.length>=200)out()}
+  out();s+='</g>\n';
+  if(res.dots.length&&res.inkD===ink){
+   const r=Q.dot/2,dr=f2(2*r);s+='<g id="arena-'+(ink+1)+'" fill="'+esc(col)+'">\n';let c=[];
+   for(let i=0;i<res.dots.length;i+=2){c.push('M'+f2(res.dots[i]-r)+' '+f2(res.dots[i+1])+'a'+f2(r)+' '+f2(r)+' 0 1 0 '+dr+' 0a'+f2(r)+' '+f2(r)+' 0 1 0 -'+dr+' 0');if(c.length>=500){s+='<path d="'+c.join('')+'"/>\n';c=[]}}
+   if(c.length)s+='<path d="'+c.join('')+'"/>\n';s+='</g>\n';
+  }
+  if(res.cap&&tink===ink)s+='<path id="pie-ecuacion" fill="'+esc(col)+'" d="'+res.cap+'"/>\n';
+  if(res.head&&(Q.inks>1?+Q.hink:0)===ink)s+='<path id="cabecera" fill="'+esc(col)+'" d="'+res.head+'"/>\n';
+  s+='</g>\n';
+ }
+ if(sep){
+  const reg=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="3"/><path d="M'+(x-6)+' '+y+'H'+(x+6)+'M'+x+' '+(y-6)+'V'+(y+6)+'"/>';
+  s+='<g id="registro" fill="none" stroke="#000" stroke-width="0.25">'+reg(mg/2,mg/2)+reg(PW-mg/2,mg/2)+reg(mg/2,PH-mg/2)+reg(PW-mg/2,PH-mg/2)+'</g>\n';
+  s+='<text x="'+(mg+6)+'" y="'+(mg/2+1.2)+'" font-family="Arial,Helvetica,sans-serif" font-size="3.5" fill="#000">'+esc('INTERSPECIFICS · CIMÁTICA · '+RULES[Q.rule]+' · semilla '+Q.seed+' · '+inkName(mode)+' · '+W+'×'+H+' mm · línea '+Q.stroke+' mm · punto '+Q.dot+' mm')+'</text>\n';
+ }
+ return s+'</svg>\n';
+}
+
+/* ---------- saving ---------- */
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3200)};
+function save(name,data){
+ const blob=data instanceof Blob?data:new Blob([data],{type:'image/svg+xml'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast('Descarga: '+name);
+}
+const loadZip=()=>window.JSZip?Promise.resolve(window.JSZip):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>ok(window.JSZip);s.onerror=ko;document.head.appendChild(s)});
+async function zipSet(list,name,btn){
+ const old=btn.textContent;btn.disabled=true;
+ try{
+  await fontsReady;
+  const Z=await loadZip(),z=new Z(),man=[];
+  for(let i=0;i<list.length;i++){
+   btn.textContent=(i+1)+' / '+list.length;await new Promise(r=>setTimeout(r,0));
+   const Q=list[i],r=build(Q),b=fname(Q),f=z.folder(b);
+   f.file(b+'.svg',svgDoc(r,Q,'comp'));f.file(b+'_T1-marfil.svg',svgDoc(r,Q,0));if(Q.inks>1)f.file(b+'_T2-oro.svg',svgDoc(r,Q,1));
+   man.push({archivo:b,...Q});
+  }
+  z.file('parametros.json',JSON.stringify(man,null,1));
+  btn.textContent='Comprimiendo…';
+  await save(name,await z.generateAsync({type:'blob',compression:'DEFLATE'}));
+ }catch(e){toast('No se pudo crear el ZIP')}
+ btn.textContent=old;btn.disabled=false;
+}
+
+/* ---------- controls ---------- */
+const fmt=(c,v)=>c.f?c.f(+v):(+v).toString().replace('.',',')+(c.u||'');
+function renderCtl(){
+ let html='',open=false;
+ for(const c of CTL){
+  if(c.g){if(open)html+='</details>';html+='<details'+(['Modo de vibración','Placa','Líneas y arena'].includes(c.g)?' open':'')+'><summary>'+c.g+'</summary>';open=true}
+  const id='c_'+c.k,attr=' data-k="'+c.k+'"'+(c.r?' data-r="'+c.r+'"':'')+(c.i2?' data-i2="1"':'')+(c.c?' data-c="1"':'')+(c.h?' data-h="1"':'');
+  if(c.t==='sel')html+='<div class="row"'+attr+'><label for="'+id+'">'+c.l+'</label><select id="'+id+'">'+Object.entries(c.o).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></div>';
+  else if(c.t==='seed')html+='<div class="row"'+attr+'><label for="'+id+'">'+c.l+'</label><div class="seed"><button class="btn" id="sPrev" aria-label="Semilla anterior">←</button><input id="'+id+'" type="number" min="1" step="1"><button class="btn" id="sNext" aria-label="Semilla siguiente">→</button><button class="btn" id="sRnd">Nueva</button></div></div>';
+  else if(c.t==='chk')html+='<div class="row chk"'+attr+'><input type="checkbox" id="'+id+'"><label for="'+id+'">'+c.l+'</label></div>';
+  else if(c.t==='txt')html+='<div class="row"'+attr+'><label for="'+id+'">'+c.l+'</label><input type="text" id="'+id+'" maxlength="60"></div>';
+  else if(c.t==='col')html+='<div class="row"'+attr+' style="align-items:center"><label for="'+id+'">'+c.l+'</label><input type="color" id="'+id+'"></div>';
+  else html+='<div class="row"'+attr+'><label for="'+id+'">'+c.l+'</label><output id="o_'+c.k+'"></output><input type="range" id="'+id+'" min="'+c.min+'" max="'+c.max+'" step="'+c.s+'"></div>';
+ }
+ html+='</details><p class="note">La arena se acumula donde la placa no se mueve (f = 0). Los contornos se aclaran solos donde se juntan demasiado, y el texto del pie se exporta como contornos.</p>';
+ $('#ctl').innerHTML=html;
+ for(const c of CTL){
+  const e=$('#c_'+c.k);
+  const ev=c.t==='sel'||c.t==='chk'||c.t==='seed'?'change':'input';
+  e.addEventListener(ev,()=>{let v=c.t==='chk'?e.checked:e.value;if(NUMS.has(c.k)||c.k==='hink')v=+v;if(c.k==='seed')v=Math.max(1,Math.round(v)||1);P[c.k]=v;if(c.k==='rule')P.shape=v==='chladni'?'square':'circle';sync();go()});
+ }
+ $('#sPrev').onclick=()=>{P.seed=Math.max(1,P.seed-1);sync();go()};
+ $('#sNext').onclick=()=>{P.seed++;sync();go()};
+ $('#sRnd').onclick=()=>{P.seed=1+Math.floor(Math.random()*99999);sync();go()};
+}
+function sync(){
+ for(const c of CTL){
+  const e=$('#c_'+c.k);if(!e)continue;
+  if(c.t==='chk')e.checked=!!P[c.k];else e.value=P[c.k];
+  const o=$('#o_'+c.k);if(o)o.textContent=fmt(c,P[c.k]);
+ }
+ document.querySelectorAll('#ctl [data-r]').forEach(r=>r.hidden=!r.dataset.r.split(' ').includes(P.rule));
+ document.querySelectorAll('#ctl [data-i2]').forEach(r=>r.hidden=+P.inks<2);
+ document.querySelectorAll('#ctl [data-c]').forEach(r=>{if(!r.dataset.i2||+P.inks>1)r.hidden=!P.cap});
+ document.querySelectorAll('#ctl [data-h]').forEach(r=>{if(!r.dataset.i2||+P.inks>1)r.hidden=!P.head});
+ const nr=$('#ctl [data-k="n"]');if(nr)nr.hidden=P.rule==='faraday';
+ try{localStorage.setItem('cimatica-v1',JSON.stringify(P))}catch(e){}
+}
+
+/* ---------- main render ---------- */
+let res=null,raf=0,st=0;
+function go(){
+ cancelAnimationFrame(raf);
+ raf=requestAnimationFrame(()=>{
+  res=build(P);
+  const stage=$('#stage'),avail=stage.clientWidth-22,maxH=Math.max(260,window.innerHeight*.72);
+  draw($('#cv'),res,P,Math.max(120,Math.min(avail,maxH*P.w/P.h)),.6);
+  $('#phrase').textContent='«'+PHRASE[P.rule]+'»';
+  const n=[0,0];res.paths.forEach(r=>n[r.ink]++);
+  $('#stats').innerHTML='<span><b>'+RULES[P.rule]+'</b> · semilla '+P.seed+'</span><span>Tinta 1: '+n[0]+' trazos · '+(res.len[0]/1000).toFixed(1)+' m'+(+P.inks>1?' · Tinta 2: '+n[1]+' · '+(res.len[1]/1000).toFixed(1)+' m':'')+'</span><span>'+(res.dots.length/2)+' granos de arena · Ø '+P.dot+' mm</span><span>'+P.w+'×'+P.h+' mm · paso mín. '+(P.stroke+P.gap).toFixed(2)+' mm</span>';
+  clearTimeout(st);st=setTimeout(series,250);
+ });
+}
+
+/* ---------- series ---------- */
+const SER=[{k:'rule',l:'Ley de la placa'},...CTL.filter(c=>['n','m','n2','m2','mix','waves','wave','edge','noise','levels','eps','dots'].includes(c.k))];
+$('#sk').innerHTML=SER.map(c=>'<option value="'+c.k+'">Varía: '+c.l.toLowerCase()+'</option>').join('');
+$('#sk').value='n';
+function seriesList(){
+ const k=$('#sk').value,c=CTL.find(x=>x.k===k);
+ let vals;
+ if(k==='rule')vals=Object.keys(RULES);
+ else{const n=8,set=new Set();for(let i=0;i<n;i++){const v=c.min+(c.max-c.min)*i/(n-1);set.add(+(Math.round(v/c.s)*c.s).toFixed(3))}vals=[...set]}
+ return vals.map(v=>{const Q={...P,[k]:v};if(k==='rule')Q.shape=v==='chladni'?'square':'circle';if(['n2','m2','mix'].includes(k))Q.rule='mix';if(['waves','wave'].includes(k))Q.rule='faraday';Q._tag=k+'-'+String(k==='rule'?RULES[v]:v).replace('.',',').replace(/ /g,'-');return{Q,v,c}});
+}
+function series(){
+ const list=seriesList(),k=$('#sk').value,grid=$('#grid');
+ grid.innerHTML=list.map((x,i)=>'<button class="cell'+(P[k]==x.v&&(k!=='rule'||P.rule===x.v)?' on':'')+'" data-i="'+i+'"><canvas></canvas><span>'+(k==='rule'?RULES[x.v]:fmt(x.c,x.v))+'</span></button>').join('');
+ const cells=grid.querySelectorAll('.cell');
+ list.forEach((x,i)=>{const cv=cells[i].querySelector('canvas');draw(cv,build(x.Q,true),x.Q,cells[i].clientWidth-14,.5);cells[i].onclick=()=>{Object.assign(P,{[k]:x.v,rule:x.Q.rule,shape:x.Q.shape});sync();go();window.scrollTo({top:0,behavior:'smooth'})}});
+}
+$('#sk').onchange=series;
+
+/* ---------- buttons ---------- */
+$('#bSvg').onclick=()=>save(fname(P)+'.svg',svgDoc(res,P,'comp'));
+$('#bSep').onclick=async()=>{await save(fname(P)+'_T1-marfil.svg',svgDoc(res,P,0));if(+P.inks>1)await save(fname(P)+'_T2-oro.svg',svgDoc(res,P,1))};
+$('#bPng').onclick=()=>{
+ const W=Math.round(P.w/25.4*300),H=Math.round(P.h/25.4*300),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ paint(cv.getContext('2d'),res,P,W/P.w,P.stroke,P.dot);
+ cv.toBlob(b=>b?save(fname(P)+'_300ppp.png',b):toast('Imagen demasiado grande para este navegador'),'image/png');
+};
+$('#bZipS').onclick=e=>zipSet(seriesList().map(x=>x.Q),'INTERSPECIFICS-CIMATICA_serie_'+$('#sk').value+'_s'+P.seed+'.zip',e.currentTarget);
+$('#bZipE').onclick=e=>{const n=Math.max(2,Math.min(60,+$('#nEd').value||12));zipSet(Array.from({length:n},(_,i)=>({...P,seed:P.seed+i})),'INTERSPECIFICS-CIMATICA_'+n+'-disenos.zip',e.currentTarget)};
+
+new ResizeObserver(()=>go()).observe($('#stage'));
+renderCtl();sync();go();
+fontsReady.then(go);
+}
+</script>
+</body>
+</html>

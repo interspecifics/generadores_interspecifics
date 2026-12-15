@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MEMBRANA · generador vectorial</title>
+<meta name="description" content="Generador de imágenes vectoriales generativas para la colección MEMBRANA de INTERSPECIFICS: membranas plegadas dibujadas con líneas finas según cuatro reglas de plegado (radial, helicoidal, ramificada, recurrente), con crecimiento hiperbólico, filotaxis y un pie con la ecuación que genera cada forma. Se ajustan parámetros, se compara una serie variando un solo parámetro y se exportan SVG por tinta para serigrafía o PNG para impresión directa en textil. Fondo negro, líneas marfil y oro pálido.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0a;--panel:#151513;--line:#2a2925;--ink:#ece5d3;--mute:#9c968a;--acc:#c8ae74}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:20px clamp(16px,3vw,32px) 12px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between;max-width:1400px;margin:auto}
+header h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.01em}
+header p{margin:0;color:var(--mute);max-width:60ch}
+.app{display:grid;gap:20px;padding:0 clamp(16px,3vw,32px) 32px;max-width:1400px;margin:auto}
+@media(min-width:920px){.app{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr)}.view{position:sticky;top:12px;align-self:start}}
+.stage{background:#000;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;padding:10px;min-height:240px}
+.stage canvas{display:block;border-radius:4px}
+.cap{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--mute)}
+.cap b{color:var(--ink);font-weight:500}
+.phrase{margin-top:8px;font-size:14px;color:var(--acc);font-style:italic}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.btn.pri{background:var(--ink);color:#111;border-color:var(--ink);font-weight:600}
+.btn:hover{border-color:var(--acc)}
+.btn:disabled{opacity:.5;cursor:wait}
+</style>
+<header>
+  <h1>MEMBRANA</h1>
+  <p>Generador vectorial para INTERSPECIFICS. Filotaxis, crecimiento hiperbólico y ley de Murray: cambia una regla y observa cuándo la membrana sigue siendo la misma y cuándo se vuelve otra.</p>
+</header>
+<main class="app">
+<section class="view">
+  <div class="stage" id="stage"><canvas id="cv" aria-label="Vista previa del diseño"></canvas></div>
+  <div class="phrase" id="phrase"></div>
+  <div class="cap" id="stats"></div>
+  <div class="btns">
+    <button class="btn pri" id="bSvg">SVG compuesto</button>
+    <button class="btn" id="bSep">Separaciones por tinta</button>
+    <button class="btn" id="bPng">PNG 300 ppp</button>
+  </div>
+</section>
+
+<style>
+.ctl{display:grid;gap:12px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 14px 10px}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-family:Sora,sans-serif;font-weight:500;font-size:16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;border-top:1px solid var(--line)}
+.row[hidden]{display:none}
+.row label{font-size:14px}
+.row output{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--ink);height:28px}
+.row select,.row input[type=number]{grid-column:1/-1;min-height:44px;font-size:16px;background:#0e0e0d;border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.row input[type=color]{width:56px;height:36px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px}
+.row.chk{grid-template-columns:auto 1fr;align-items:center}
+.row.chk input{width:22px;height:22px;accent-color:var(--ink)}
+.seed{display:flex;gap:6px;grid-column:1/-1}
+.seed input{flex:1}
+.seed .btn{padding:0 12px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<section class="ctl" id="ctl"></section>
+</main>
+
+<style>
+.series{padding:8px clamp(16px,3vw,32px) 40px;max-width:1400px;margin:auto}
+.series h2{font-size:clamp(24px,3vw,34px)}
+.shead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.shead p{margin:6px 0 0;color:var(--mute);max-width:62ch}
+.sopts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sopts select,.sopts input{min-height:44px;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.sopts input{width:80px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cell{background:#000;border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;text-align:left}
+.cell.on{border-color:var(--acc)}
+.cell canvas{width:100%;display:block;border-radius:3px}
+.cell span{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.prod{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:28px}
+.prod div{border-top:2px solid var(--acc);padding-top:10px}
+.prod h3{font-family:Sora,sans-serif;font-weight:500;font-size:16px;margin:0 0 4px}
+.prod p{margin:0;color:var(--mute);font-size:14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#111;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+<section class="series">
+  <div class="shead">
+    <div>
+      <h2>Serie: una sola regla cambia</h2>
+      <p>Misma semilla, mismo proceso. Solo varía el parámetro elegido. Toca una variante para llevarla al editor.</p>
+    </div>
+    <div class="sopts">
+      <select id="sk" aria-label="Parámetro que varía"></select>
+      <button class="btn" id="bZipS">ZIP de la serie</button>
+      <input id="nEd" type="number" min="2" max="60" value="12" aria-label="Número de diseños únicos">
+      <button class="btn" id="bZipE">ZIP de diseños únicos</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="prod">
+    <div><h3>Línea y malla</h3><p>Como referencia habitual en textil, líneas de 0,2–0,3 mm piden mallas finas (unos 120–160 hilos/cm). El hueco mínimo evita que las líneas se cierren cuando la tinta se expande. Confirma ambos valores con tu taller.</p></div>
+    <div><h3>Prenda oscura</h3><p>Marfil y oro sobre negro necesitan tinta de alta opacidad o descarga. Una base blanca bajo líneas tan finas complica el registro, así que conviene probarlo antes de producir.</p></div>
+    <div><h3>Archivos</h3><p>Cada separación sale en negro con marcas de registro y en milímetros reales. Si tu RIP pide contornos en vez de trazos, en Illustrator usa Objeto › Trazado › Contornear trazo.</p></div>
+    <div><h3>Pie y ecuación</h3><p>El texto se convierte en contornos vectoriales al exportar. En serigrafía textil conviene no bajar de unos 2,5 mm de cuerpo con tipografías de trazo fino; pruébalo antes en tu malla.</p></div>
+    <div><h3>Impresión directa</h3><p>Para DTG o DTF usa el PNG a 300 ppp con fondo transparente, que reproduce los colores de tinta tal como se ven en la vista previa.</p></div>
+  </div>
+</section>
+<div id="toast" role="status"></div>
+
+<script src="opentype.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const TAU=Math.PI*2,GA=Math.PI*(3-Math.sqrt(5)),PHI=(1+Math.sqrt(5))/2;
+const RULES={radial:'Radial',helical:'Helicoidal',branching:'Ramificada',recurrent:'Recurrente'};
+const PHRASE={radial:'its membrane folds radiating outward from a single center',helical:'its membrane folds winding around a single axis',branching:'its membrane folds repeatedly dividing into two smaller folds',recurrent:'its membrane folds curving back toward the regions from which they emerged'};
+const DEF={rule:'recurrent',seed:1027,lobes:6,width:.6,twist:1.2,ruffle:.45,freq:4,growth:1.2,noise:.45,asym:.35,tiltX:35,tiltY:15,spacing:1,depth:3,angle:38,closure:.8,density:7,tone:.5,stroke:.25,gap:.3,minseg:1.5,w:300,h:400,fill:.8,inks:2,gold:.3,rimgold:false,c1:'#ece5d3',c2:'#c8ae74',bg:'#0b0b0b',bgsvg:false,cap:true,font:'jbm',tsize:3.4,talign:'left',tink:1};
+let P={...DEF};
+try{Object.assign(P,JSON.parse(localStorage.getItem('membrana-v3')||'{}'))}catch(e){}
+
+const CTL=[
+ {g:'Regla',k:'rule',t:'sel',o:RULES,l:'Regla de plegado'},
+ {k:'seed',t:'seed',l:'Semilla'},
+ {g:'Forma',k:'lobes',l:'Pliegues (n)',min:2,max:14,s:1},
+ {k:'spacing',l:'Separación entre vueltas (s)',min:.3,max:2.5,s:.01,r:'helical'},
+ {k:'depth',l:'Niveles de bifurcación',min:1,max:4,s:1,r:'branching'},
+ {k:'angle',l:'Ángulo de bifurcación (α)',min:15,max:75,s:1,u:'°',r:'branching'},
+ {k:'closure',l:'Retorno al origen (ψ)',min:0,max:1,s:.01,r:'recurrent'},
+ {k:'width',l:'Anchura de membrana',min:.15,max:1.2,s:.01},
+ {k:'twist',l:'Torsión (τ)',min:0,max:3,s:.01},
+ {k:'tiltX',l:'Inclinación X',min:-80,max:80,s:1,u:'°'},
+ {k:'tiltY',l:'Inclinación Y',min:-80,max:80,s:1,u:'°'},
+ {g:'Crecimiento',k:'ruffle',l:'Ondulación del borde (ρ)',min:0,max:1,s:.01},
+ {k:'freq',l:'Ondas por pliegue (f)',min:1,max:16,s:.1},
+ {k:'growth',l:'Crecimiento hiperbólico (κ)',min:0,max:4,s:.01},
+ {k:'noise',l:'Campo orgánico (σ)',min:0,max:1,s:.01},
+ {k:'asym',l:'Asimetría entre pliegues',min:0,max:1,s:.01},
+ {g:'Línea y volumen',k:'density',l:'Líneas por membrana',min:4,max:7,s:1,f:v=>(1<<v)+1},
+ {k:'tone',l:'Volumen por densidad de línea',min:0,max:1,s:.01},
+ {k:'stroke',l:'Grosor de línea',min:.1,max:1,s:.01,u:' mm'},
+ {k:'gap',l:'Hueco mínimo entre líneas',min:.1,max:1.5,s:.01,u:' mm'},
+ {k:'minseg',l:'Tramo mínimo',min:0,max:6,s:.1,u:' mm'},
+ {g:'Pie y ecuación',k:'cap',t:'chk',l:'Mostrar el pie con la ecuación'},
+ {k:'font',t:'sel',o:{jbm:'JetBrains Mono',roboto:'Roboto Mono'},l:'Tipografía',c:1},
+ {k:'tsize',l:'Cuerpo del texto',min:2,max:7,s:.1,u:' mm',c:1},
+ {k:'talign',t:'sel',o:{left:'Abajo a la izquierda',center:'Abajo, centrado'},l:'Posición',c:1},
+ {k:'tink',t:'sel',o:{0:'Tinta 1',1:'Tinta 2'},l:'Tinta del texto',c:1,i2:1},
+ {g:'Impresión',k:'w',l:'Ancho del área',min:50,max:500,s:1,u:' mm'},
+ {k:'h',l:'Alto del área',min:50,max:600,s:1,u:' mm'},
+ {k:'fill',l:'Ocupación del área',min:.4,max:.98,s:.01,f:v=>Math.round(v*100)+' %'},
+ {g:'Tintas',k:'inks',t:'sel',o:{1:'1 tinta',2:'2 tintas'},l:'Número de tintas'},
+ {k:'gold',l:'Tinta 2 en zonas de sombra',min:0,max:1,s:.01,i2:1,f:v=>Math.round(v*100)+' %'},
+ {k:'rimgold',t:'chk',l:'Bordes de la membrana en tinta 2',i2:1},
+ {k:'c1',t:'col',l:'Tinta 1 · marfil'},
+ {k:'c2',t:'col',l:'Tinta 2 · oro pálido',i2:1},
+ {k:'bg',t:'col',l:'Color de la prenda'},
+ {k:'bgsvg',t:'chk',l:'Incluir la prenda en el SVG compuesto'}
+];
+
+/* ---------- math ---------- */
+function rng(seed){let a=(seed>>>0)||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const nrm=a=>{const l=Math.hypot(a[0],a[1],a[2]);return l<1e-9?[1,0,0]:[a[0]/l,a[1]/l,a[2]/l]};
+const hash=(a,b,c)=>{const h=Math.sin(a*127.1+b*311.7+c*.1373)*43758.5453;return h-Math.floor(h)};
+function noise3(seed){
+ const R=rng(seed),q=[...Array(256).keys()],p=new Uint8Array(512);
+ for(let i=255;i>0;i--){const j=Math.floor(R()*(i+1));const t=q[i];q[i]=q[j];q[j]=t}
+ for(let i=0;i<512;i++)p[i]=q[i&255];
+ const fd=t=>t*t*t*(t*(t*6-15)+10),lp=(a,b,t)=>a+t*(b-a);
+ const gr=(h,x,y,z)=>{h&=15;const u=h<8?x:y,v=h<4?y:(h===12||h===14)?x:z;return((h&1)?-u:u)+((h&2)?-v:v)};
+ const n=(x,y,z)=>{const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z);x-=X;y-=Y;z-=Z;const xi=X&255,yi=Y&255,zi=Z&255,u=fd(x),v=fd(y),w=fd(z);
+  const A=p[xi]+yi,AA=p[A]+zi,AB=p[A+1]+zi,B=p[xi+1]+yi,BA=p[B]+zi,BB=p[B+1]+zi;
+  return lp(lp(lp(gr(p[AA],x,y,z),gr(p[BA],x-1,y,z),u),lp(gr(p[AB],x,y-1,z),gr(p[BB],x-1,y-1,z),u),v),lp(lp(gr(p[AA+1],x,y,z-1),gr(p[BA+1],x-1,y,z-1),u),lp(gr(p[AB+1],x,y-1,z-1),gr(p[BB+1],x-1,y-1,z-1),u),v),w)};
+ return(x,y,z)=>n(x,y,z)+.35*n(2.03*x+5.1,2.03*y,2.03*z);
+}
+
+/* ---------- typography (text becomes vector outlines) ---------- */
+const FONTFILES={jbm:'JBM-Regular.ttf',roboto:'RobotoMono-Regular.ttf'},FONTS={};
+const fontsReady=Promise.all(Object.entries(FONTFILES).map(async([k,f])=>{try{const r=await fetch(f);FONTS[k]=opentype.parse(await r.arrayBuffer())}catch(e){}}));
+function rich(s){const out=[];let i=0,b='';const push=(t,m)=>{if(t)out.push({t,m})};
+ while(i<s.length){const c=s[i];
+  if((c==='_'||c==='^')&&i+1<s.length){push(b,0);b='';let t;if(s[i+1]==='{'){const j=s.indexOf('}',i+2);t=s.slice(i+2,j);i=j+1}else{t=s[i+1];i+=2}push(t,c==='_'?-1:1)}
+  else{b+=c;i++}}
+ push(b,0);return out}
+function textD(font,s,x,y,size,align){
+ const runs=rich(s);let w=0;
+ for(const r of runs){r.fs=r.m?size*.64:size;r.w=font.getAdvanceWidth(r.t,r.fs);w+=r.w}
+ let cx=align==='center'?x-w/2:x,d='';
+ for(const r of runs){const dy=r.m===-1?size*.2:r.m===1?-size*.4:0;d+=font.getPath(r.t,cx,y+dy,r.fs).toPathData(3);cx+=r.w}
+ return d;
+}
+const n2=v=>(+v).toFixed(2);
+function capLines(P){
+ const R={
+  radial:['α_k = k · 137.508°    z_k = 1 − 2(k + ½)/n','C_k(u) = u · L_k · d(α_k, z_k) + β_k u^2 · ê'],
+  helical:['r(θ) = a · φ^{sθ/2π}    z = c · r(θ)','w(θ) = c_w · r(θ)    φ = (1 + √5)/2'],
+  branching:['r_0^3 = r_1^3 + r_2^3    L_{n+1} = L_n / φ','θ_{n+1} = θ_n ± α    α = '+P.angle+'°'],
+  recurrent:['r(u) = sin(πu)^{0.9}    u ∈ [0, ψ]','α(u) = α_k + Δ(u − ½)    ψ = '+n2(P.closure)]
+ }[P.rule];
+ const ex={radial:'',helical:'  s='+n2(P.spacing),branching:'  d='+P.depth,recurrent:''}[P.rule];
+ return[
+  {t:'INTERSPECIFICS — MEMBRANA · '+RULES[P.rule].toUpperCase()+' · N.º '+P.seed,k:1.22},
+  {t:R[0],k:1},{t:R[1],k:1},
+  {t:'Φ(u,v) = 2πf · (e^{κu} − 1)/(e^κ − 1) · (1 + |v|/2)',k:1},
+  {t:'S(u,v) = C + v·w·ŵ_θ + ρ|v|^{1.6} sin Φ · n + σ·η(S)',k:1},
+  {t:'n='+P.lobes+'  f='+(+P.freq).toFixed(1)+'  κ='+n2(P.growth)+'  τ='+n2(P.twist)+'  ρ='+n2(P.ruffle)+'  σ='+n2(P.noise)+ex,k:.86}
+ ];
+}
+const capH=P=>{if(!P.cap)return 0;const L=capLines(P);let h=0;L.forEach((l,i)=>h+=P.tsize*l.k*(i?1.5:1));return h};
+function caption(P,margin){
+ const font=FONTS[P.font]||FONTS.jbm;if(!P.cap||!font)return null;
+ const L=capLines(P),x=P.talign==='center'?P.w/2:margin;let y=P.h-margin-capH(P)+P.tsize*L[0].k;let d='';
+ L.forEach((l,i)=>{if(i)y+=P.tsize*l.k*1.5+(i===1?P.tsize*.35:0);d+=textD(font,l.t,x,y,P.tsize*l.k,P.talign)});
+ return d;
+}
+
+/* ---------- generator ---------- */
+function build(P,q){
+ const m=q?Math.min(P.density,4):P.density,N=(1<<m)+1,mq=q?.4:1;
+ const G=rng(P.seed*13+7),rz=G()*TAU,ax=P.tiltX*Math.PI/180,ay=P.tiltY*Math.PI/180;
+ const cz=Math.cos(rz),sz=Math.sin(rz),cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay);
+ const ribs=[],R0=i=>rng(P.seed*7919+i*104729+1),ra=P.ruffle,K=P.lobes,A=P.asym,NZ=noise3(P.seed*3+11);
+ const kap=P.growth,E=kap>1e-3?t=>(Math.exp(kap*t)-1)/(Math.exp(kap)-1):t=>t;
+ function rib(sp,wf,M,R,fm=1){
+  const o={th0:R()*TAU,tw:P.twist*(.7+.6*R())*(R()<.5?-1:1),f:P.freq*fm*(.8+.4*R()),ph:R()*TAU};
+  M=Math.max(16,Math.round(M*mq));
+  const C=[],T=[],B1=[],B2=[];
+  for(let j=0;j<M;j++)C.push(sp(j/(M-1)));
+  for(let j=0;j<M;j++){const a=C[Math.max(0,j-1)],b=C[Math.min(M-1,j+1)];T.push(nrm([b[0]-a[0],b[1]-a[1],b[2]-a[2]]))}
+  let B=nrm(crs(T[0],Math.abs(T[0][2])<.9?[0,0,1]:[1,0,0]));
+  for(let j=0;j<M;j++){const t=T[j],d=B[0]*t[0]+B[1]*t[1]+B[2]*t[2];B=nrm([B[0]-d*t[0],B[1]-d*t[1],B[2]-d*t[2]]);B1.push(B);B2.push(crs(t,B))}
+  const L=[];
+  for(let i=0;i<N;i++){
+   const v=-1+2*i/(N-1),av=Math.abs(v),out=new Float64Array(3*M);
+   for(let j=0;j<M;j++){
+    const t=j/(M-1),w=wf(t),Ph=TAU*o.f*E(t)*(1+.5*av)+o.ph;
+    const th=o.th0+o.tw*Math.PI*t+ra*.8*Math.sin(Ph*.5),c=Math.cos(th),s=Math.sin(th),b1=B1[j],b2=B2[j];
+    const W=[c*b1[0]+s*b2[0],c*b1[1]+s*b2[1],c*b1[2]+s*b2[2]],Nn=crs(T[j],W);
+    const ve=v*w*(1+ra*.15*Math.sin(Ph*.7+v)),rf=ra*w*.6*Math.pow(av,1.6)*Math.sin(Ph+2.2*v)*(.3+.7*t);
+    const p=C[j];let x=p[0]+W[0]*ve+Nn[0]*rf,y=p[1]+W[1]*ve+Nn[1]*rf,z=p[2]+W[2]*ve+Nn[2]*rf;
+    out[3*j]=x;out[3*j+1]=y;out[3*j+2]=z;
+   }
+   L.push(out);
+  }
+  ribs.push(L);
+ }
+ const fib=k=>{const z=1-2*(k+.5)/K,r=Math.sqrt(1-z*z),a=k*GA;return{a,d:[r*Math.cos(a),r*Math.sin(a),z*.6]}};
+ if(P.rule==='radial'){
+  for(let k=0;k<K;k++){
+   const R=R0(k),{d}=fib(k),dn=nrm(d),L=1+(R()-.5)*A*1.2,bend=(R()-.5)*(.6+A),e=nrm(crs(dn,[0,0,1])),zq=(R()-.5)*1.2;
+   rib(t=>[dn[0]*L*t+e[0]*bend*L*t*t,dn[1]*L*t+e[1]*bend*L*t*t,dn[2]*L*t+e[2]*bend*L*t*t+zq*.3*L*Math.sin(Math.PI*t)],
+       t=>P.width*L*.55*Math.pow(Math.sin(Math.PI*(.06+.84*Math.pow(t,.75))),.6),140,R);
+  }
+ }else if(P.rule==='helical'){
+  const R=R0(0),turns=1.2+K*.3,st=K>=9?2:1,b=P.spacing*Math.log(PHI)/TAU,a=.1,qq=R()*TAU;
+  for(let s=0;s<st;s++){const ph=s*Math.PI;
+   const r=t=>{const th=TAU*turns*t;return a*Math.exp(b*th*1.6)*(1+A*.25*Math.sin(3*t*TAU+qq))};
+   rib(t=>{const th=TAU*turns*t+ph,rr=r(t);return[rr*Math.cos(th),rr*Math.sin(th),.55*rr*P.spacing]},
+       t=>P.width*.55*r(t)*Math.pow(Math.sin(Math.PI*(.04+.9*t)),.4),100*turns,s?R0(9):R,turns*.7);
+  }
+ }else if(P.rule==='branching'){
+  const trunks=Math.max(2,Math.round(K/2)),ang=P.angle*Math.PI/180,mur=Math.pow(2,-1/3);let n=0;
+  const seg=(o,a,el,len,w,d)=>{
+   const R=R0(n++),bend=(R()-.5)*.8,ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(el),se=Math.sin(el),dir=[ca*ce,sa*ce,se],pp=[-sa,ca,0];
+   const sp=t=>[o[0]+dir[0]*len*t+pp[0]*bend*len*t*t,o[1]+dir[1]*len*t+pp[1]*bend*len*t*t,o[2]+dir[2]*len*t];
+   const leaf=d===0;
+   rib(sp,leaf?t=>w*(1+2.2*Math.pow(Math.sin(Math.PI*t*.85),1.2)):t=>w*(1-(1-mur)*t),30+90*len,R,Math.max(.25,len*.45));
+   if(!leaf){const e=sp(1);for(const s of[-1,1])seg(e,a+s*ang*(.8+.4*R())+bend*.5,el+(R()-.5)*.6,len/PHI*1.12,w*mur,d-1)}
+  };
+  for(let i=0;i<trunks;i++){const R=R0(900+i);seg([0,0,0],i*GA*(trunks>2?1:1.3)+(R()-.5)*A,(R()-.5)*.5,1,P.width*.5,P.depth)}
+ }else{
+  const uE=.55+.45*P.closure;
+  for(let k=0;k<K;k++){
+   const R=R0(k),{d}=fib(k),dn=nrm(d),L=1+(R()-.5)*A,open=.4+.6*R(),curl=(R()-.5)*2*A+(R()<.5?-.5:.5),zq=R()-.5;
+   const e0=nrm(crs(dn,[0,0,1])),e=nrm(crs(dn,e0)).map((v,i)=>v*.35+e0[i]*.94);
+   rib(t=>{const u=t*uE,al=open*(u-.5)*2.8+curl*u*u,r=L*Math.pow(Math.sin(Math.PI*u),.9),c=Math.cos(al),s=Math.sin(al);
+     return[r*(c*dn[0]+s*e[0]),r*(c*dn[1]+s*e[1]),r*(c*dn[2]+s*e[2])+zq*.3*L*Math.sin(Math.PI*u)]},
+       t=>P.width*L*.42*Math.pow(Math.sin(Math.PI*(.04+.9*t)),.6),160,R);
+  }
+ }
+ /* organic field: smooth domain warp scaled to the form, then view rotation */
+ let ext=0;for(const L of ribs)for(const l of L)for(let j=0;j<l.length;j+=3)ext=Math.max(ext,Math.abs(l[j]),Math.abs(l[j+1]),Math.abs(l[j+2]));
+ const nz=P.noise*.14*ext,ns=1.1/(ext||1);
+ for(const L of ribs)for(const l of L)for(let j=0;j<l.length;j+=3){
+  let x=l[j],y=l[j+1],z=l[j+2];
+  if(nz>0){const X=x*ns,Y=y*ns,Z=z*ns;x+=nz*NZ(X,Y,Z);y+=nz*NZ(X+31.4,Y,Z);z+=nz*NZ(X,Y+17.2,Z+5.3)}
+  const x1=x*cz-y*sz,y1=x*sz+y*cz,y2=y1*cx-z*sx,z2=y1*sx+z*cx;
+  l[j]=x1*cy+z2*sy;l[j+1]=y2;l[j+2]=-x1*sy+z2*cy;
+ }
+ /* shading: translucent membrane — bright where it turns edge-on (fresnel) and where it faces the light */
+ const lt=nrm([-.4,-.55,.73]),shade=[];
+ for(const L of ribs){
+  const M=L[0].length/3,S=[];
+  for(let i=0;i<N;i++){
+   const a=L[Math.min(N-1,i+1)],c=L[Math.max(0,i-1)],X=L[i],raw=new Float32Array(M),sm=new Float32Array(M);
+   for(let j=0;j<M;j++){
+    const j0=Math.max(0,j-1),j1=Math.min(M-1,j+1);
+    const du=[X[3*j1]-X[3*j0],X[3*j1+1]-X[3*j0+1],X[3*j1+2]-X[3*j0+2]],dv=[a[3*j]-c[3*j],a[3*j+1]-c[3*j+1],a[3*j+2]-c[3*j+2]];
+    const nn=nrm(crs(du,dv)),fr=1-Math.abs(nn[2]),la=Math.abs(nn[0]*lt[0]+nn[1]*lt[1]+nn[2]*lt[2]);
+    raw[j]=Math.min(1,.1+.9*(.65*Math.pow(fr,.8)+.45*Math.pow(la,1.5)));
+   }
+   for(let j=0;j<M;j++){let s=0,n=0;for(let k=-2;k<=2;k++){const jj=j+k;if(jj>=0&&jj<M){s+=raw[jj];n++}}sm[j]=s/n}
+   S.push(sm);
+  }
+  shade.push(S);
+ }
+ {let lo=1,hi=0;for(const S of shade)for(const a of S)for(const v of a){if(v<lo)lo=v;if(v>hi)hi=v}const k=1/((hi-lo)||1);for(const S of shade)for(const a of S)for(let j=0;j<a.length;j++)a[j]=(a[j]-lo)*k}
+ /* fit to print area (mm), leaving room for the caption */
+ const mg=(1-P.fill)/2*Math.min(P.w,P.h),ch=q?0:capH(P),ah=P.h-(ch?ch+P.tsize*2:0);
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+ for(const L of ribs)for(const l of L)for(let j=0;j<l.length;j+=3){const x=l[j],y=l[j+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+ const s=Math.min((P.w-2*mg)/(x1-x0||1),(ah-2*mg)/(y1-y0||1)),ox=P.w/2-s*(x0+x1)/2,oy=ah/2-s*(y0+y1)/2;
+ /* printability + tone: crowded lines are dropped; in shadow only the structural lines survive */
+ const pitch=P.stroke+P.gap,p2=pitch*pitch,paths=[],len=[0,0],gth=P.gold*.55;
+ const lev=i=>{if(i===0||i===N-1)return m;let k=0;while(((i>>k)&1)===0)k++;return k};
+ ribs.forEach((L,ri)=>{
+  const M=L[0].length/3,S=shade[ri];
+  const XY=L.map(l=>{const o=new Float64Array(2*M);for(let j=0;j<M;j++){o[2*j]=l[3*j]*s+ox;o[2*j+1]=l[3*j+1]*s+oy}return o});
+  for(let i=0;i<N;i++){
+   const k=lev(i),st=1<<k,rim=i===0||i===N-1,Aa=i-st>=0?XY[i-st]:null,Bb=i+st<N?XY[i+st]:null,X=XY[i],sh=S[i];
+   const qi=(m-k+hash(ri,i,P.seed)*.98)/(m+1);
+   let run=[],ci=0;
+   const flush=()=>{if(run.length>=4){let d=0;for(let t=2;t<run.length;t+=2)d+=Math.hypot(run[t]-run[t-2],run[t+1]-run[t-1]);if(d>=P.minseg){paths.push({p:run,ink:ci});len[ci]+=d}}run=[]};
+   for(let j=0;j<M;j++){
+    const x=X[2*j],y=X[2*j+1];let ok=true;
+    if(!rim){
+     if(qi>=1-P.tone*.85*(1-sh[j]))ok=false;
+     if(ok&&Aa){const dx=Aa[2*j]-x,dy=Aa[2*j+1]-y;if(dx*dx+dy*dy<p2)ok=false}
+     if(ok&&Bb){const dx=Bb[2*j]-x,dy=Bb[2*j+1]-y;if(dx*dx+dy*dy<p2)ok=false}
+    }
+    if(!ok){flush();continue}
+    const ink=P.inks>1&&((P.rimgold&&rim)||sh[j]<gth)?1:0;
+    if(run.length&&ink!==ci){const lx=run[run.length-2],ly=run[run.length-1];flush();run.push(lx,ly)}
+    ci=ink;run.push(x,y);
+   }
+   flush();
+  }
+ });
+ return{paths,len,N,membranes:ribs.length,cap:q?null:caption(P,mg)};
+}
+
+/* ---------- drawing ---------- */
+function draw(cv,res,P,cssW,minPx){
+ const dpr=Math.min(2,window.devicePixelRatio||1),cssH=cssW*P.h/P.w;
+ cv.style.width=cssW+'px';cv.style.height=cssH+'px';cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);
+ const g=cv.getContext('2d'),k=cv.width/P.w;
+ g.setTransform(1,0,0,1,0,0);g.fillStyle=P.bg;g.fillRect(0,0,cv.width,cv.height);
+ paint(g,res,P,k,Math.max(minPx*dpr/k,P.stroke));
+}
+function paint(g,res,P,k,lw){
+ g.setTransform(k,0,0,k,0,0);g.lineCap=g.lineJoin='round';g.lineWidth=lw;
+ for(const ink of[0,1]){g.strokeStyle=ink?P.c2:P.c1;g.beginPath();
+  for(const r of res.paths)if(r.ink===ink){const p=r.p;g.moveTo(p[0],p[1]);for(let j=2;j<p.length;j+=2)g.lineTo(p[j],p[j+1])}
+  g.stroke()}
+ if(res.cap){g.fillStyle=P.inks>1&&+P.tink?P.c2:P.c1;g.fill(new Path2D(res.cap))}
+}
+
+/* ---------- export ---------- */
+const f2=v=>(Math.round(v*100)/100).toString();
+function pathD(p){
+ const n=p.length/2;let d='M'+f2(p[0])+' '+f2(p[1]);
+ if(n<3)return d+'L'+f2(p[2])+' '+f2(p[3]);
+ for(let i=0;i<n-1;i++){
+  const a=Math.max(0,i-1),c=i+1,e=Math.min(n-1,i+2);
+  d+='C'+f2(p[2*i]+(p[2*c]-p[2*a])/6)+' '+f2(p[2*i+1]+(p[2*c+1]-p[2*a+1])/6)+' '+f2(p[2*c]-(p[2*e]-p[2*i])/6)+' '+f2(p[2*c+1]-(p[2*e+1]-p[2*i+1])/6)+' '+f2(p[2*c])+' '+f2(p[2*c+1]);
+ }
+ return d;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inkName=i=>i?'Tinta 2 oro':'Tinta 1 marfil';
+function fname(Q){return 'INTERSPECIFICS-MEMBRANA_'+RULES[Q.rule]+'_s'+Q.seed+(Q._tag?'_'+Q._tag:'')}
+function svgDoc(res,Q,mode){
+ const sep=mode!=='comp',mg=sep?20:0,W=Q.w,H=Q.h,PW=W+2*mg,PH=H+2*mg,tink=Q.inks>1?+Q.tink:0;
+ const meta={proyecto:'INTERSPECIFICS · MEMBRANA',regla:RULES[Q.rule],frase:PHRASE[Q.rule],...Q};delete meta._tag;
+ let s='<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+PW+'mm" height="'+PH+'mm" viewBox="0 0 '+PW+' '+PH+'">\n<metadata>'+esc(JSON.stringify(meta))+'</metadata>\n';
+ if(!sep&&Q.bgsvg)s+='<rect id="prenda" width="'+W+'" height="'+H+'" fill="'+esc(Q.bg)+'"/>\n';
+ const list=sep?[mode]:(Q.inks>1?[0,1]:[0]);
+ for(const ink of list){
+  const col=sep?'#000000':(ink?Q.c2:Q.c1);
+  s+='<g id="tinta-'+(ink+1)+'" inkscape:groupmode="layer" inkscape:label="'+inkName(ink)+'" transform="translate('+mg+' '+mg+')">\n<g fill="none" stroke="'+esc(col)+'" stroke-width="'+Q.stroke+'" stroke-linecap="round" stroke-linejoin="round">\n';
+  let chunk=[];const out=()=>{if(chunk.length){s+='<path d="'+chunk.join('')+'"/>\n';chunk=[]}};
+  for(const r of res.paths)if(r.ink===ink){chunk.push(pathD(r.p));if(chunk.length>=200)out()}
+  out();s+='</g>\n';
+  if(res.cap&&tink===ink)s+='<path id="pie-ecuacion" fill="'+esc(col)+'" d="'+res.cap+'"/>\n';
+  s+='</g>\n';
+ }
+ if(sep){
+  const reg=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="3"/><path d="M'+(x-6)+' '+y+'H'+(x+6)+'M'+x+' '+(y-6)+'V'+(y+6)+'"/>';
+  s+='<g id="registro" fill="none" stroke="#000" stroke-width="0.25">'+reg(mg/2,mg/2)+reg(PW-mg/2,mg/2)+reg(mg/2,PH-mg/2)+reg(PW-mg/2,PH-mg/2)+'</g>\n';
+  s+='<text x="'+(mg+6)+'" y="'+(mg/2+1.2)+'" font-family="Arial,Helvetica,sans-serif" font-size="3.5" fill="#000">'+esc('INTERSPECIFICS · MEMBRANA · '+RULES[Q.rule]+' · semilla '+Q.seed+' · '+inkName(mode)+' · '+W+'×'+H+' mm · línea '+Q.stroke+' mm')+'</text>\n';
+ }
+ return s+'</svg>\n';
+}
+
+/* ---------- saving ---------- */
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3200)};
+function save(name,data){
+ const blob=data instanceof Blob?data:new Blob([data],{type:'image/svg+xml'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast('Descarga: '+name);
+}
+const loadZip=()=>window.JSZip?Promise.resolve(window.JSZip):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>ok(window.JSZip);s.onerror=ko;document.head.appendChild(s)});
+async function zipSet(list,name,btn){
+ const old=btn.textContent;btn.disabled=true;
+ try{
+  await fontsReady;
+  const Z=await loadZip(),z=new Z(),man=[];
+  for(let i=0;i<list.length;i++){
+   btn.textContent=(i+1)+' / '+list.length;await new Promise(r=>setTimeout(r,0));
+   const Q=list[i],r=build(Q),b=fname(Q),f=z.folder(b);
+   f.file(b+'.svg',svgDoc(r,Q,'comp'));f.file(b+'_T1-marfil.svg',svgDoc(r,Q,0));if(Q.inks>1)f.file(b+'_T2-oro.svg',svgDoc(r,Q,1));
+   man.push({archivo:b,...Q});
+  }
+  z.file('parametros.json',JSON.stringify(man,null,1));
+  btn.textContent='Comprimiendo…';
+  await save(name,await z.generateAsync({type:'blob',compression:'DEFLATE'}));
+ }catch(e){toast('No se pudo crear el ZIP')}
+ btn.textContent=old;btn.disabled=false;
+}
+
+/* ---------- controls ---------- */
+const fmt=(c,v)=>c.f?c.f(+v):(+v).toString().replace('.',',')+(c.u||'');
+function renderCtl(){
+ let html='',open=false;
+ for(const c of CTL){
+  if(c.g){if(open)html+='</details>';html+='<details'+(['Regla','Forma','Crecimiento'].includes(c.g)?' open':'')+'><summary>'+c.g+'</summary>';open=true}
+  const id='c_'+c.k,attr=' data-k="'+c.k+'"'+(c.r?' data-r="'+c.r+'"':'')+(c.i2?' data-i2="1"':'')+(c.c?' data-c="1"':'');
+  if(c.t==='sel')html+='<div class="row"'+attr+'><label for="'+id+'">'+c.l+'</label><select id="'+id+'">'+Object.entries(c.o).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></div>';
+  else if(c.t==='seed')html+='<div class="row"'+attr+'><label for="'+id+'">'+c.l+'</label><div class="seed"><button class="btn" id="sPrev" aria-label="Semilla anterior">←</button><input id="'+id+'" type="number" min="1" step="1"><button class="btn" id="sNext" aria-label="Semilla siguiente">→</button><button class="btn" id="sRnd">Nueva</button></div></div>';
+  else if(c.t==='chk')html+='<div class="row chk"'+attr+'><input type="checkbox" id="'+id+'"><label for="'+id+'">'+c.l+'</label></div>';
+  else if(c.t==='col')html+='<div class="row"'+attr+' style="align-items:center"><label for="'+id+'">'+c.l+'</label><input type="color" id="'+id+'"></div>';
+  else html+='<div class="row"'+attr+'><label for="'+id+'">'+c.l+'</label><output id="o_'+c.k+'"></output><input type="range" id="'+id+'" min="'+c.min+'" max="'+c.max+'" step="'+c.s+'"></div>';
+ }
+ html+='</details><p class="note">Las líneas que se acercan más que grosor + hueco se aclaran automáticamente dentro de cada membrana. El texto del pie se exporta como contornos, sin depender de fuentes instaladas.</p>';
+ $('#ctl').innerHTML=html;
+ for(const c of CTL){
+  const e=$('#c_'+c.k);
+  const ev=c.t==='sel'||c.t==='chk'||c.t==='seed'?'change':'input';
+  e.addEventListener(ev,()=>{let v=c.t==='chk'?e.checked:e.value;if(c.t!=='col'&&c.t!=='chk'&&!['rule','font','talign'].includes(c.k))v=+v;if(c.k==='seed')v=Math.max(1,Math.round(v)||1);P[c.k]=v;sync();go()});
+ }
+ $('#sPrev').onclick=()=>{P.seed=Math.max(1,P.seed-1);sync();go()};
+ $('#sNext').onclick=()=>{P.seed++;sync();go()};
+ $('#sRnd').onclick=()=>{P.seed=1+Math.floor(Math.random()*99999);sync();go()};
+}
+function sync(){
+ for(const c of CTL){
+  const e=$('#c_'+c.k);if(!e)continue;
+  if(c.t==='chk')e.checked=!!P[c.k];else e.value=P[c.k];
+  const o=$('#o_'+c.k);if(o)o.textContent=fmt(c,P[c.k]);
+ }
+ document.querySelectorAll('#ctl [data-r]').forEach(r=>r.hidden=r.dataset.r!==P.rule);
+ document.querySelectorAll('#ctl [data-i2]').forEach(r=>r.hidden=+P.inks<2);
+ document.querySelectorAll('#ctl [data-c]').forEach(r=>{if(!r.dataset.i2||+P.inks>1)r.hidden=!P.cap});
+ try{localStorage.setItem('membrana-v3',JSON.stringify(P))}catch(e){}
+}
+
+/* ---------- main render ---------- */
+let res=null,raf=0,st=0;
+function phrase(){
+ let t=PHRASE[P.rule];
+ if(P.rule==='helical')t+=', with '+(P.spacing<.7?'tight':P.spacing<1.4?'moderate':'wide')+' spacing between successive turns';
+ return '«'+t+'»';
+}
+function go(){
+ cancelAnimationFrame(raf);
+ raf=requestAnimationFrame(()=>{
+  P.inks=+P.inks;
+  res=build(P);
+  const stage=$('#stage'),avail=stage.clientWidth-22,maxH=Math.max(260,window.innerHeight*.72);
+  draw($('#cv'),res,P,Math.max(120,Math.min(avail,maxH*P.w/P.h)),.6);
+  $('#phrase').textContent=phrase();
+  const n=[0,0];res.paths.forEach(r=>n[r.ink]++);
+  $('#stats').innerHTML='<span><b>'+RULES[P.rule]+'</b> · semilla '+P.seed+'</span><span>'+res.membranes+' membranas · '+res.N+' líneas c/u</span><span>Tinta 1: '+n[0]+' trazos · '+(res.len[0]/1000).toFixed(1)+' m'+(P.inks>1?' · Tinta 2: '+n[1]+' · '+(res.len[1]/1000).toFixed(1)+' m':'')+'</span><span>'+P.w+'×'+P.h+' mm · paso mín. '+(P.stroke+P.gap).toFixed(2)+' mm</span>';
+  clearTimeout(st);st=setTimeout(series,250);
+ });
+}
+
+/* ---------- series ---------- */
+const SER=[{k:'rule',l:'Regla de plegado'},...CTL.filter(c=>['lobes','spacing','depth','angle','closure','growth','noise','ruffle','freq','twist','width','tone','asym','tiltX','tiltY'].includes(c.k))];
+$('#sk').innerHTML=SER.map(c=>'<option value="'+c.k+'">Varía: '+c.l.toLowerCase()+'</option>').join('');
+$('#sk').value='rule';
+function seriesList(){
+ const k=$('#sk').value,c=CTL.find(x=>x.k===k);
+ let vals;
+ if(k==='rule')vals=Object.keys(RULES);
+ else{const n=8,set=new Set();for(let i=0;i<n;i++){const v=c.min+(c.max-c.min)*i/(n-1);set.add(+(Math.round(v/c.s)*c.s).toFixed(3))}vals=[...set]}
+ return vals.map(v=>{const Q={...P,[k]:v};if(k==='spacing')Q.rule='helical';if(k==='depth'||k==='angle')Q.rule='branching';if(k==='closure')Q.rule='recurrent';Q._tag=k+'-'+String(k==='rule'?RULES[v]:v).replace('.',',');return{Q,v,c}});
+}
+function series(){
+ const list=seriesList(),k=$('#sk').value,grid=$('#grid');
+ grid.innerHTML=list.map((x,i)=>'<button class="cell'+(P[k]==x.v&&(k!=='rule'||P.rule===x.v)?' on':'')+'" data-i="'+i+'"><canvas></canvas><span>'+(k==='rule'?RULES[x.v]:fmt(x.c,x.v))+'</span></button>').join('');
+ const cells=grid.querySelectorAll('.cell');
+ list.forEach((x,i)=>{const cv=cells[i].querySelector('canvas');draw(cv,build(x.Q,true),x.Q,cells[i].clientWidth-14,.5);cells[i].onclick=()=>{P[k]=x.v;if(x.Q.rule!==P.rule)P.rule=x.Q.rule;sync();go();window.scrollTo({top:0,behavior:'smooth'})}});
+}
+$('#sk').onchange=series;
+
+/* ---------- buttons ---------- */
+$('#bSvg').onclick=()=>save(fname(P)+'.svg',svgDoc(res,P,'comp'));
+$('#bSep').onclick=async()=>{await save(fname(P)+'_T1-marfil.svg',svgDoc(res,P,0));if(P.inks>1)await save(fname(P)+'_T2-oro.svg',svgDoc(res,P,1))};
+$('#bPng').onclick=()=>{
+ const W=Math.round(P.w/25.4*300),H=Math.round(P.h/25.4*300),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ paint(cv.getContext('2d'),res,P,W/P.w,P.stroke);
+ cv.toBlob(b=>b?save(fname(P)+'_300ppp.png',b):toast('Imagen demasiado grande para este navegador'),'image/png');
+};
+$('#bZipS').onclick=e=>zipSet(seriesList().map(x=>x.Q),'INTERSPECIFICS-MEMBRANA_serie_'+$('#sk').value+'_s'+P.seed+'.zip',e.currentTarget);
+$('#bZipE').onclick=e=>{const n=Math.max(2,Math.min(60,+$('#nEd').value||12));zipSet(Array.from({length:n},(_,i)=>({...P,seed:P.seed+i})),'INTERSPECIFICS-MEMBRANA_'+RULES[P.rule]+'_'+n+'-disenos.zip',e.currentTarget)};
+
+new ResizeObserver(()=>go()).observe($('#stage'));
+renderCtl();sync();go();
+fontsReady.then(go);
+}
+</script>
+
+</body>
+</html>
