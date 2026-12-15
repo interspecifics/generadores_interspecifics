@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b0b0a;--panel:#151513;--line:#2a2925;--ink:#ece5d3;--mute:#9c968a;--acc:#c8ae74}
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#151515;--line:#2b2b2b;--ink:#f2f2f2;--mute:#a0a0a0;--acc:#ffffff}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
@@ -28,7 +28,7 @@ header p{margin:0;color:var(--mute);max-width:60ch}
 .stage canvas{display:block;border-radius:4px}
 .cap{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--mute)}
 .cap b{color:var(--ink);font-weight:500}
-.phrase{margin-top:8px;font-size:14px;color:var(--acc);font-style:italic}
+.phrase{margin-top:8px;font-size:14px;color:var(--mute);font-style:italic}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
 .btn.pri{background:var(--ink);color:#111;border-color:var(--ink);font-weight:600}
@@ -59,7 +59,7 @@ summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-fami
 .row label{font-size:14px}
 .row output{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--ink);height:28px}
-.row select,.row input[type=number],.row input[type=text]{grid-column:1/-1;min-height:44px;font-size:16px;background:#0e0e0d;border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.row select,.row input[type=number],.row input[type=text]{grid-column:1/-1;min-height:44px;font-size:16px;background:#0e0e0e;border:1px solid var(--line);border-radius:8px;padding:0 10px}
 .row input[type=color]{width:56px;height:36px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px}
 .row.chk{grid-template-columns:auto 1fr;align-items:center}
 .row.chk input{width:22px;height:22px;accent-color:var(--ink)}
