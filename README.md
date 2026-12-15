@@ -2,7 +2,7 @@
 
 Dos generadores de imágenes vectoriales para serigrafía e impresión directa sobre textil. Funcionan en el navegador, sin instalar nada.
 
-**Versión en línea:** [CIMÁTICA](https://lessnullvoid.github.io/generadores_interspecifics/cimatica/) · [MEMBRANA](https://lessnullvoid.github.io/generadores_interspecifics/membrana/)
+**Versión en línea:** [CIMÁTICA](https://interspecifics.github.io/generadores_interspecifics/cimatica/) · [MEMBRANA](https://interspecifics.github.io/generadores_interspecifics/membrana/)
 
 ![Mosaico de 24 figuras cimáticas](imagenes/cimatica-mosaico-4x6.jpg)
 
